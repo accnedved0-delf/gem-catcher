@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>✨ Gem Catcher | Arcade Falling Game</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a0f1e 0%, #0c1222 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', 'Orbitron', system-ui, -apple-system, 'Courier New', monospace;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: rgba(0, 0, 0, 0.45);
+            border-radius: 58px;
+            padding: 20px 25px 25px 25px;
+            backdrop-filter: blur(3px);
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.1);
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 32px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4), inset 0 0 0 2px rgba(255, 255, 255, 0.1);
+            cursor: none;
+            background: #101624;
+            width: 100%;
+            height: auto;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-top: 18px;
+            margin-bottom: 12px;
+            gap: 20px;
+            flex-wrap: wrap;
+            background: rgba(10, 15, 30, 0.7);
+            backdrop-filter: blur(8px);
+            padding: 12px 24px;
+            border-radius: 60px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+
+        .stats {
+            display: flex;
+            gap: 32px;
+            font-weight: bold;
+        }
+
+        .stat {
+            background: #03060e;
+            padding: 5px 18px;
+            border-radius: 40px;
+            letter-spacing: 1px;
+            box-shadow: inset 0 1px 3px #00000055, 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            color: #9aaec7;
+            margin-right: 10px;
+        }
+
+        .stat-value {
+            font-size: 1.7rem;
+            font-weight: 800;
+            color: #ffd966;
+            text-shadow: 0 0 5px #ffaa33;
+            font-family: monospace;
+        }
+
+        .lives-value {
+            color: #ff6b6b;
+            text-shadow: 0 0 3px #ff3a3a;
+        }
+
+        button {
+            background: radial-gradient(circle at 30% 10%, #ffcd7e, #ffa62e);
+            border: none;
+            font-family: inherit;
+            font-weight: bold;
+            font-size: 1.1rem;
+            padding: 8px 22px;
+            border-radius: 40px;
+            color: #1f1b10;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 5px 0 #a55117;
+            letter-spacing: 1px;
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #a55117;
+        }
+
+        .controls-tip {
+            font-size: 0.7rem;
+            color: #9bb5e0;
+            background: #00000066;
+            padding: 5px 12px;
+            border-radius: 30px;
+            display: flex;
+            gap: 15px;
+        }
+
+        .controls-tip span {
+            background: #1e2a3e;
+            padding: 2px 10px;
+            border-radius: 30px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        @media (max-width: 680px) {
+            .stat-value { font-size: 1.3rem; }
+            .stat-label { font-size: 0.7rem; }
+            .info-panel { padding: 8px 16px; }
+            button { padding: 5px 16px; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="800" height="550"></canvas>
+
+        <div class="info-panel">
+            <div class="stats">
+                <div class="stat">
+                    <span class="stat-label">💎 SCORE</span>
+                    <span class="stat-value" id="scoreDisplay">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">❤️ LIVES</span>
+                    <span class="stat-value lives-value" id="livesDisplay">3</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">⚡ SPEED</span>
+                    <span class="stat-value" id="speedDisplay">3.0</span>
+                </div>
+            </div>
+            <button id="restartButton">🔄 RESTART GAME</button>
+        </div>
+        <div class="controls-tip">
+            <span>◀  ▶  ARROWS</span>
+            <span>🖱️ MOUSE MOVE</span>
+            <span>👆 TOUCH & DRAG</span>
+            <span>💎 +10 &nbsp;&nbsp;💣 -1 LIFE</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- CANVAS ----------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // ---------- GAME DIMENSIONS ----------
+        const W = 800, H = 550;
+        canvas.width = W;
+        canvas.height = H;
+
+        // ---------- PLAYER (BUCKET) ----------
+        const PLAYER_WIDTH = 100;
+        const PLAYER_HEIGHT = 22;
+        let playerX = (W / 2) - (PLAYER_WIDTH / 2);
+        const playerY = H - PLAYER_HEIGHT - 12;   // fixed Y position near bottom
+
+        // ---------- GAME STATE ----------
+        let gameActive = true;
+        let score = 0;
+        let lives = 3;
+        let globalSpeed = 3.0;       // base falling speed (pixels/frame)
+        const BASE_SPEED = 3.0;
+        const MAX_SPEED = 8.2;
+        
+        // ---------- FALLING ITEMS ----------
+        let items = [];               // each item: { x, y, radius, type, color? }
+        const GEM_RADIUS = 12;
+        const BOMB_RADIUS = 12;
+        
+        // ---------- SPAWN TIMER ----------
+        let spawnCounter = 0;
+        let spawnDelayFrames = 28;    // dynamic will vary between 22~38
+        
+        // ---------- MOVEMENT FLAGS (keyboard) ----------
+        let leftPressed = false;
+        let rightPressed = false;
+        const PLAYER_SPEED = 7.2;      // movement per frame
+        
+        // ---------- ANIMATION ID ----------
+        let animationId = null;
+        
+        // ---------- DOM ELEMENTS ----------
+        const scoreSpan = document.getElementById('scoreDisplay');
+        const livesSpan = document.getElementById('livesDisplay');
+        const speedSpan = document.getElementById('speedDisplay');
+        const restartBtn = document.getElementById('restartButton');
+        
+        // ---------- HELPER: UPDATE UI & SPEED BASED ON SCORE ----------
+        function updateStatsAndSpeed() {
+            scoreSpan.textContent = score;
+            livesSpan.textContent = lives;
+            let calculatedSpeed = BASE_SPEED + Math.floor(score / 100) * 0.2;
+            if(calculatedSpeed > MAX_SPEED) calculatedSpeed = MAX_SPEED;
+            globalSpeed = calculatedSpeed;
+            speedSpan.textContent = globalSpeed.toFixed(1);
+        }
+        
+        function refreshGameSpeed() {
+            let newSpeed = BASE_SPEED + Math.floor(score / 100) * 0.2;
+            if(newSpeed > MAX_SPEED) newSpeed = MAX_SPEED;
+            globalSpeed = newSpeed;
+            speedSpan.textContent = globalSpeed.toFixed(1);
+        }
+        
+        function addScore(points) {
+            if(!gameActive) return;
+            score += points;
+            if(score < 0) score = 0;
+            scoreSpan.textContent = score;
+            refreshGameSpeed();
+        }
+        
+        function loseLife(amount = 1) {
+            if(!gameActive) return;
+            lives -= amount;
+            livesSpan.textContent = lives;
+            if(lives <= 0) {
+                lives = 0;
+                livesSpan.textContent = 0;
+                gameActive = false;
+            }
+        }
+        
+        function resetGame() {
+            if(animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+            gameActive = true;
+            score = 0;
+            lives = 3;
+            globalSpeed = BASE_SPEED;
+            items = [];
+            playerX = (W / 2) - (PLAYER_WIDTH / 2);
+            leftPressed = false;
+            rightPressed = false;
+            spawnCounter = 5;
+            scoreSpan.textContent = "0";
+            livesSpan.textContent = "3";
+            speedSpan.textContent = globalSpeed.toFixed(1);
+            spawnDelayFrames = randomSpawnDelay();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+        
+        function randomSpawnDelay() {
+            let minDelay = 22, maxDelay = 38;
+            if(globalSpeed > 6) { minDelay = 18; maxDelay = 30; }
+            else if(globalSpeed > 4.5) { minDelay = 20; maxDelay = 34; }
+            return Math.floor(Math.random() * (maxDelay - minDelay + 1) + minDelay);
+        }
+        
+        function spawnItem() {
+            const isBomb = Math.random() < 0.3;
+            const type = isBomb ? 'bomb' : 'gem';
+            const radius = (type === 'gem') ? GEM_RADIUS : BOMB_RADIUS;
+            const x = Math.random() * (W - radius * 2) + radius;
+            items.push({ x: x, y: -radius, radius: radius, type: type });
+        }
+        
+        function updateItems() {
+            if(!gameActive) return;
+            for(let i = 0; i < items.length; i++) items[i].y += globalSpeed;
+            for(let i = items.length-1; i >= 0; i--) {
+                const item = items[i];
+                const circleX = item.x, circleY = item.y, r = item.radius;
+                const rectLeft = playerX, rectRight = playerX + PLAYER_WIDTH;
+                const rectTop = playerY, rectBottom = playerY + PLAYER_HEIGHT;
+                const closestX = Math.max(rectLeft, Math.min(circleX, rectRight));
+                const closestY = Math.max(rectTop, Math.min(circleY, rectBottom));
+                const dx = circleX - closestX, dy = circleY - closestY;
+                if(Math.sqrt(dx*dx + dy*dy) < r) {
+                    if(item.type === 'gem') addScore(10);
+                    else loseLife(1);
+                    items.splice(i,1);
+                    if(lives <= 0) gameActive = false;
+                    continue;
+                }
+                if(item.y + item.radius > H) items.splice(i,1);
+            }
+        }
+        
+        function updateSpawner() {
+            if(!gameActive) return;
+            if(spawnCounter <= 0) {
+                spawnItem();
+                spawnDelayFrames = randomSpawnDelay();
+                spawnCounter = spawnDelayFrames;
+            } else spawnCounter--;
+        }
+        
+        function updatePlayerMovement() {
+            if(!gameActive) return;
+            let move = 0;
+            if(leftPressed) move = -PLAYER_SPEED;
+            if(rightPressed) move = PLAYER_SPEED;
+            playerX += move;
+            if(playerX < 0) playerX = 0;
+            if(playerX + PLAYER_WIDTH > W) playerX = W - PLAYER_WIDTH;
+        }
+        
+        function drawBackground() {
+            const grad = ctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, '#0b1120');
+            grad.addColorStop(1, '#121a2c');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+            for(let i=0;i<140;i++) {
+                let sx = (i*131)%W, sy = (i*253)%H;
+                ctx.beginPath();
+                ctx.arc(sx, sy, 1.2, 0, Math.PI*2);
+                ctx.fillStyle = `rgba(255,235,180,${0.3+Math.sin(Date.now()*0.001+i)*0.2})`;
+                ctx.fill();
+            }
+        }
+        
+        function drawPlayer() {
+            const grad = ctx.createLinearGradient(playerX, playerY, playerX+PLAYER_WIDTH, playerY+PLAYER_HEIGHT);
+            grad.addColorStop(0, '#e6cba0');
+            grad.addColorStop(0.6, '#c9a87b');
+            grad.addColorStop(1, '#b48b54');
+            ctx.fillStyle = grad;
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = '#f0b27a';
+            ctx.fillRect(playerX, playerY, PLAYER_WIDTH, PLAYER_HEIGHT);
+            ctx.fillStyle = '#e6bc7e';
+            ctx.fillRect(playerX+5, playerY-4, PLAYER_WIDTH-10, 6);
+            ctx.fillStyle = '#ad7a42';
+            ctx.fillRect(playerX+8, playerY+5, PLAYER_WIDTH-16, 5);
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#ffdfa5';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(playerX+2, playerY+2, PLAYER_WIDTH-4, PLAYER_HEIGHT-4);
+        }
+        
+        function drawItems() {
+            for(let item of items) {
+                if(item.type === 'gem') {
+                    const gradGem = ctx.createRadialGradient(item.x-3, item.y-3, 3, item.x, item.y, item.radius);
+                    gradGem.addColorStop(0, '#c8ff9e');
+                    gradGem.addColorStop(1, '#6fbf4c');
+                    ctx.fillStyle = gradGem;
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = '#aaff66';
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y, item.radius-1, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = '#f9ffc2';
+                    ctx.beginPath();
+                    ctx.arc(item.x-2, item.y-2, 3, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = 'white';
+                    ctx.beginPath();
+                    ctx.arc(item.x+2, item.y-1, 1.5, 0, Math.PI*2);
+                    ctx.fill();
+                } else {
+                    ctx.shadowBlur = 8;
+                    ctx.shadowColor = '#ff3300';
+                    const bombGrad = ctx.createRadialGradient(item.x-3, item.y-2, 3, item.x, item.y, item.radius);
+                    bombGrad.addColorStop(0, '#aa2e1e');
+                    bombGrad.addColorStop(1, '#3c0b00');
+                    ctx.fillStyle = bombGrad;
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y, item.radius-1, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ff884d';
+                    ctx.fillRect(item.x-3, item.y-6, 6, 8);
+                    ctx.fillStyle = '#d63200';
+                    ctx.beginPath();
+                    ctx.arc(item.x, item.y, 3, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = "#2b1e0f";
+                    ctx.beginPath();
+                    ctx.arc(item.x-2, item.y-1, 1.2, 0, Math.PI*2);
+                    ctx.arc(item.x+2, item.y-1, 1.2, 0, Math.PI*2);
+                    ctx.fill();
+                }
+            }
+            ctx.shadowBlur = 0;
+        }
+        
+        function drawUItext() {
+            if(!gameActive) {
+                ctx.font = 'bold 46px "Segoe UI", "Orbitron", monospace';
+                ctx.fillStyle = '#FFD966';
+                ctx.shadowBlur = 6;
+                ctx.fillText('GAME OVER', W/2-150, H/2-60);
+                ctx.font = 'bold 22px monospace';
+                ctx.fillStyle = '#ffbc7a';
+                ctx.fillText('press [RESTART] to play again', W/2-160, H/2+40);
+                ctx.shadowBlur = 0;
+                ctx.font = '18px monospace';
+                ctx.fillStyle = '#bbccee';
+                ctx.fillText('☠️ bombs reduce life · gems increase score', W/2-190, H-30);
+            }
+            if(gameActive && globalSpeed > 6.5) {
+                ctx.font = 'bold 14px monospace';
+                ctx.fillStyle = '#ffaa77';
+                ctx.fillText('⚠️ CHAOS MODE ACTIVE ⚠️', W-150, 35);
+            }
+        }
+        
+        function drawGlowFloor() {
+            ctx.beginPath();
+            ctx.moveTo(0, playerY+PLAYER_HEIGHT+2);
+            ctx.lineTo(W, playerY+PLAYER_HEIGHT+2);
+            ctx.strokeStyle = '#f9cd7e';
+            ctx.lineWidth = 2;
+            ctx.shadowBlur = 5;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+        
+        function draw() {
+            drawBackground();
+            drawItems();
+            drawPlayer();
+            drawGlowFloor();
+            drawUItext();
+            ctx.strokeStyle = '#ffcd8144';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(6, 6, W-12, H-12);
+        }
+        
+        function gameLoop() {
+            if(gameActive) {
+                updatePlayerMovement();
+                updateItems();
+                updateSpawner();
+                if(lives <= 0) gameActive = false;
+            }
+            draw();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+        
+        function handleMouseMove(e) {
+            if(!gameActive) return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            let mouseX;
+            if(e.touches) {
+                if(e.touches.length === 0) return;
+                mouseX = (e.touches[0].clientX - rect.left) * scaleX;
+                e.preventDefault();
+            } else {
+                mouseX = (e.clientX - rect.left) * scaleX;
+            }
+            let newX = mouseX - (PLAYER_WIDTH/2);
+            if(newX < 0) newX = 0;
+            if(newX + PLAYER_WIDTH > W) newX = W - PLAYER_WIDTH;
+            playerX = newX;
+        }
+        
+        function keyDownHandler(e) {
+            if(e.key === 'ArrowLeft') { leftPressed = true; e.preventDefault(); }
+            else if(e.key === 'ArrowRight') { rightPressed = true; e.preventDefault(); }
+            if(e.key === 'r' || e.key === 'R') { e.preventDefault(); resetGame(); }
+        }
+        
+        function keyUpHandler(e) {
+            if(e.key === 'ArrowLeft') { leftPressed = false; e.preventDefault(); }
+            else if(e.key === 'ArrowRight') { rightPressed = false; e.preventDefault(); }
+        }
+        
+        function registerEvents() {
+            window.addEventListener('keydown', keyDownHandler);
+            window.addEventListener('keyup', keyUpHandler);
+            canvas.addEventListener('mousemove', handleMouseMove);
+            canvas.addEventListener('touchmove', handleMouseMove, { passive: false });
+            canvas.addEventListener('touchstart', handleMouseMove, { passive: false });
+            canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
+        
+        function init() {
+            registerEvents();
+            spawnDelayFrames = randomSpawnDelay();
+            spawnCounter = 12;
+            resetGame();
+        }
+        
+        restartBtn.addEventListener('click', () => resetGame());
+        init();
+    })();
+</script>
+</body>
+</html>
